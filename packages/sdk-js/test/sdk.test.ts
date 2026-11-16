@@ -149,7 +149,7 @@ describe("provider wrappers", () => {
     const m = sdk(c.fetchImpl);
     const response = { model: "gpt-4o-2024-08-06", usage: { prompt_tokens: 1200, completion_tokens: 300, prompt_tokens_details: { cached_tokens: 200 } }, choices: [{ message: { content: "hi" } }] };
     const apiPromise = Object.assign(Promise.resolve(response), { withResponse: () => "raw" });
-    const client = { chat: { completions: { create: vi.fn(() => apiPromise) } } };
+    const client = { chat: { completions: { create: vi.fn((_p?: unknown) => apiPromise) } } };
     const wrapped = m.wrapOpenAI(client);
     const returned = m.withContext({ userId: "u9" }, () => wrapped.chat.completions.create({ model: "gpt-4o", messages: [{ role: "user", content: "PROMPT TEXT" }] } as never));
     expect(returned).toBe(apiPromise); // helpers like .withResponse() still work
@@ -181,7 +181,7 @@ describe("provider wrappers", () => {
     const c = fakeCollector();
     const m = sdk(c.fetchImpl);
     const boom = new Error("429 from provider");
-    const client = m.wrapOpenAI({ chat: { completions: { create: () => Promise.reject(boom) } }, responses: { create: () => { throw boom; } } });
+    const client = m.wrapOpenAI({ chat: { completions: { create: (_p?: unknown) => Promise.reject(boom) } }, responses: { create: (_p?: unknown): unknown => { throw boom; } } });
     await expect(client.chat.completions.create({ model: "gpt-4o" } as never)).rejects.toBe(boom);
     expect(() => client.responses.create({ model: "gpt-4o" } as never)).toThrow(boom);
     await m.flush();
@@ -256,7 +256,7 @@ describe("provider wrappers", () => {
       throw new Error("ECONNREFUSED");
     });
     const m = sdk(c.fetchImpl, { enforceBudgets: true });
-    const client = m.wrapOpenAI({ chat: { completions: { create: async () => ({ model: "gpt-4o", usage: { prompt_tokens: 1, completion_tokens: 1 } }) } } });
+    const client = m.wrapOpenAI({ chat: { completions: { create: async (_p?: unknown) => ({ model: "gpt-4o", usage: { prompt_tokens: 1, completion_tokens: 1 } }) } } });
     await m.syncBudgetState();
     const started = performance.now();
     await expect(client.chat.completions.create({ model: "gpt-4o" } as never)).resolves.toMatchObject({ model: "gpt-4o" });
