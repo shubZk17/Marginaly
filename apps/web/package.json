@@ -1,0 +1,28 @@
+{
+  "name": "@marginly/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@marginly/shared": "*",
+    "@node-rs/argon2": "^2.2.2",
+    "arctic": "^3.7.0",
+    "lucide-react": "^1.73.0",
+    "next": "16.4.6",
+    "otpauth": "^9.6.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

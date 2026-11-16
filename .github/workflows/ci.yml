@@ -1,0 +1,50 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: marginly
+          POSTGRES_PASSWORD: marginly
+          POSTGRES_DB: marginly
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U marginly" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL_OWNER: postgres://marginly:marginly@localhost:5432/marginly
+      DATABASE_URL: postgres://marginly_app:app_ci_pw@localhost:5432/marginly
+      DATABASE_URL_SYSTEM: postgres://marginly_system:system_ci_pw@localhost:5432/marginly
+      DATABASE_URL_ADMIN: postgres://marginly_admin:admin_ci_pw@localhost:5432/marginly
+      TEST_REDIS_URL: redis://localhost:6379/1
+      REDIS_URL: redis://localhost:6379
+      SESSION_SECRET: ci-session-secret-0123456789abcdef
+      KMS_MASTER_KEY: Y2ktb25seS1rbXMtbWFzdGVyLWtleS0zMi1ieXRlcyE=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Dependency audit (production dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:py
+      - run: npm run build -w @marginly/web

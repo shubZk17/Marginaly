@@ -1,0 +1,15 @@
+{
+  "name": "@marginly/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@marginly/shared": "*",
+    "@hono/node-server": "^2.1.8",
+    "hono": "^4.13.19",
+    "bullmq": "^6.7.6"
+  }
+}

@@ -1,0 +1,101 @@
+# Local development stack:  docker compose up --build
+#   web        http://localhost:3000        (admin console: http://admin.localhost:3000)
+#   collector  http://localhost:4001        gateway  http://localhost:4002
+#   mailpit    http://localhost:8025        (catches every outgoing email)
+# All credentials here are development defaults. Never reuse them outside your machine.
+
+x-env: &env
+  DATABASE_URL_OWNER: postgres://marginly:marginly@postgres:5432/marginly
+  DATABASE_URL: postgres://marginly_app:app_dev_pw@postgres:5432/marginly
+  DATABASE_URL_SYSTEM: postgres://marginly_system:system_dev_pw@postgres:5432/marginly
+  DATABASE_URL_ADMIN: postgres://marginly_admin:admin_dev_pw@postgres:5432/marginly
+  REDIS_URL: redis://redis:6379
+  SESSION_SECRET: dev-only-session-secret-change-me-0123456789
+  KMS_MASTER_KEY: ZGV2LW9ubHkta21zLW1hc3Rlci1rZXktMzJieXRlcyE=
+  APP_URL: http://localhost:3000
+  ADMIN_HOST: admin.localhost:3000
+  COLLECTOR_PUBLIC_URL: http://localhost:4001
+  GATEWAY_PUBLIC_URL: http://localhost:4002
+  SMTP_URL: smtp://mailpit:1025
+  MAIL_FROM: "Marginly <alerts@marginly.local>"
+  # Lets alert webhooks reach services on your machine. Leave unset in production.
+  ALLOW_PRIVATE_WEBHOOKS: "1"
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+
+x-app: &app
+  build: .
+  image: marginly:dev
+  environment: *env
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: marginly
+      POSTGRES_PASSWORD: marginly
+      POSTGRES_DB: marginly
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marginly -d marginly"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    # Redis is a cache/queue layer here: counters are rebuilt from Postgres if it is lost.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+  migrate:
+    build: .
+    image: marginly:dev
+    environment: *env
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports: ["3000:3000"]
+    command: ["npm", "run", "start", "-w", "@marginly/web"]
+
+  collector:
+    <<: *app
+    ports: ["4001:4001"]
+    command: ["npx", "tsx", "apps/collector/src/main.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4001/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    <<: *app
+    ports: ["4003:4003"]
+    command: ["npx", "tsx", "apps/worker/src/main.ts"]
+
+volumes:
+  pgdata:
+  redisdata:
