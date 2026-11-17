@@ -1,6 +1,6 @@
 "use client";
 
-import { Cable, Gauge, LayoutDashboard, Puzzle, Settings, Users } from "lucide-react";
+import { Cable, Gauge, LayoutDashboard, Puzzle, Settings, ShieldAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
@@ -10,6 +10,7 @@ const NAV = [
   { href: "/app/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/app/users", label: "Users", icon: Users },
   { href: "/app/features", label: "Features", icon: Puzzle },
+  { href: "/app/budgets", label: "Budgets", icon: ShieldAlert },
   { href: "/app/connections", label: "Connections", icon: Cable },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ];

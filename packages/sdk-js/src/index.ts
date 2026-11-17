@@ -406,8 +406,15 @@ export class Marginly {
     return near ? Math.min(5_000, this.budgetPollMs) : this.budgetPollMs;
   }
 
-  /** Fetch the budget-state snapshot (conditional GET). Never rejects. */
-  async syncBudgetState(): Promise<void> {
+  private syncing: Promise<void> | null = null;
+
+  /** Fetch the budget-state snapshot (conditional GET). Never rejects. Concurrent calls share one request. */
+  syncBudgetState(): Promise<void> {
+    this.syncing ??= this.doSync().finally(() => (this.syncing = null));
+    return this.syncing;
+  }
+
+  private async doSync(): Promise<void> {
     try {
       const headers: Record<string, string> = { authorization: `Bearer ${this.apiKey}` };
       if (this.etag) headers["if-none-match"] = this.etag;

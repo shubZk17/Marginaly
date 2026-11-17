@@ -162,11 +162,11 @@ export function OnboardingWizard({ collectorUrl, gatewayUrl, projectName, readOn
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-money text-money-fg"><PartyPopper size={26} aria-hidden="true" /></span>
               <h1 id="s4" ref={heading} tabIndex={-1} className="mt-5 text-2xl font-semibold tracking-tight outline-none">First event received</h1>
               <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-                Marginly is now tracking this project{received.events > 1 ? ` (${received.events.toLocaleString("en-US")} events so far)` : ""}.
+                Marginly is now tracking this project{received.events > 1 ? ` (${received.events.toLocaleString("en-US")} events so far)` : ""}. Next: set a budget so nobody can surprise you.
               </p>
               <div className="mt-6 flex justify-center gap-3">
                 <Link href="/app/overview" className={buttonClass("primary")}>Open the dashboard</Link>
-                <Link href="/app/users" className={buttonClass("secondary")}>See your users</Link>
+                <Link href="/app/budgets" className={buttonClass("secondary")}>Create a budget</Link>
               </div>
             </Card>
           ) : (

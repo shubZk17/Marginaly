@@ -281,6 +281,7 @@ class Marginly:
         self._snapshot: Optional[Dict[str, Any]] = None
         self._etag: Optional[str] = None
         self._last_sync = 0.0
+        self._sync_lock = threading.Lock()
         self._local_spend: List[Tuple[str, int, float]] = []
 
         self._thread = threading.Thread(target=self._run, name="marginly-flush", daemon=True)
@@ -461,7 +462,11 @@ class Marginly:
         return self._poll_interval
 
     def sync_budget_state(self) -> None:
-        """Fetch the budget-state snapshot (conditional GET). Never raises."""
+        """Fetch the budget-state snapshot (conditional GET). Never raises. Calls are serialized."""
+        with self._sync_lock:
+            self._sync_budget_state()
+
+    def _sync_budget_state(self) -> None:
         try:
             headers = {"authorization": f"Bearer {self._api_key}"}
             if self._etag:

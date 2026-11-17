@@ -11,7 +11,7 @@ interface Call {
 /** A scriptable collector: records calls and answers from `respond`. */
 function fakeCollector(respond: (call: Call) => Response | Promise<Response> = () => new Response('{"accepted":1}', { status: 202 })) {
   const calls: Call[] = [];
-  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetchImpl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const call: Call = {
       url: String(input), method: init?.method ?? "GET", headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body ? (JSON.parse(String(init.body)) as Call["body"]) : null,

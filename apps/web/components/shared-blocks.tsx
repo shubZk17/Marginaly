@@ -1,5 +1,6 @@
 import { formatUsd } from "@marginly/shared";
 import { AlertTriangle, BellRing, CircleAlert, Info, Tag } from "lucide-react";
+import Link from "next/link";
 import { relativeTime, share } from "@/lib/format";
 import type { AlertRow } from "@/lib/server/queries";
 import { Badge, Banner, LinkButton } from "./ui";
@@ -35,7 +36,9 @@ const SEVERITY = {
 export function AlertFeed({ alerts }: { alerts: AlertRow[] }) {
   if (!alerts.length) {
     return (
-      <p className="px-5 py-6 text-sm text-muted">No alerts yet. Alerts appear here when a model cannot be priced or a guardrail fires.</p>
+      <p className="px-5 py-6 text-sm text-muted">
+        No alerts yet. <Link href="/app/budgets" className="text-fg underline underline-offset-4">Create a budget</Link> to be told when a customer nears a limit.
+      </p>
     );
   }
   return (
