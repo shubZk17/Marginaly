@@ -21,7 +21,7 @@ export default async function AdminSettingsPage() {
       <PageHeader title="Flags & banner" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Feature flags" description="Global switches, read by the app at request time." />
+          <CardHeader title="Feature flags" description={<>Global on/off switches. Server code reads them with <code>flagOn("key")</code> from <code>lib/server/flags.ts</code>; unknown keys are off.</>} />
           {flags.length ? (
             <Table caption="Feature flags">
               <thead><tr><Th>Flag</Th><Th>State</Th><Th right><span className="sr-only">Actions</span></Th></tr></thead>

@@ -17,7 +17,13 @@ const redis = createRedis(requireEnv("REDIS_URL"));
 const queue = ingestQueue(createRedis(requireEnv("REDIS_URL")));
 queue.on("error", () => undefined);
 
-const app = createGateway({ database, redis, queue, prices: cachedPriceBook(database), kms: kmsFromEnv(), log, metrics: createMetrics("gateway") });
+const app = createGateway({ database, redis, queue, prices: cachedPriceBook(database), kms: kmsFromEnv(), log, metrics: createMetrics("gateway"),
+  upstreams: {
+    ...(process.env.OPENAI_BASE_URL ? { openai: process.env.OPENAI_BASE_URL } : {}),
+    ...(process.env.ANTHROPIC_BASE_URL ? { anthropic: process.env.ANTHROPIC_BASE_URL } : {}),
+    ...(process.env.GEMINI_BASE_URL ? { gemini: process.env.GEMINI_BASE_URL } : {}),
+  },
+});
 const port = envInt("GATEWAY_PORT", 4002);
 const server = serve({ fetch: app.fetch, port }, () => log.info("gateway started", { port }));
 

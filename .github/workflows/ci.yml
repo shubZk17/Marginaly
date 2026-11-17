@@ -29,7 +29,6 @@ jobs:
       DATABASE_URL_ADMIN: postgres://marginly_admin:admin_ci_pw@localhost:5432/marginly
       TEST_REDIS_URL: redis://localhost:6379/1
       REDIS_URL: redis://localhost:6379
-      SESSION_SECRET: ci-session-secret-0123456789abcdef
       KMS_MASTER_KEY: Y2ktb25seS1rbXMtbWFzdGVyLWtleS0zMi1ieXRlcyE=
     steps:
       - uses: actions/checkout@v4

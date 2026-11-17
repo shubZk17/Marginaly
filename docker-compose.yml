@@ -10,7 +10,6 @@ x-env: &env
   DATABASE_URL_SYSTEM: postgres://marginly_system:system_dev_pw@postgres:5432/marginly
   DATABASE_URL_ADMIN: postgres://marginly_admin:admin_dev_pw@postgres:5432/marginly
   REDIS_URL: redis://redis:6379
-  SESSION_SECRET: dev-only-session-secret-change-me-0123456789
   KMS_MASTER_KEY: ZGV2LW9ubHkta21zLW1hc3Rlci1rZXktMzJieXRlcyE=
   APP_URL: http://localhost:3000
   ADMIN_HOST: admin.localhost:3000
