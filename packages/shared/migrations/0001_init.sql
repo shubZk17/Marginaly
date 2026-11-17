@@ -400,7 +400,7 @@ create policy tenant_isolation on workspaces to marginly_app
 create policy own_memberships on workspace_members for select to marginly_app using (user_id = app_user());
 
 -- The admin role reads the audit log directly; everything else tenant-scoped goes through
--- audited SECURITY DEFINER functions (0002_admin.sql).
+-- audited SECURITY DEFINER functions (0003_admin.sql).
 create policy admin_audit on audit_log to marginly_admin using (true) with check (true);
 
 -- ---------------------------------------------------------------- grants
