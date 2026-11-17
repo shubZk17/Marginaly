@@ -86,8 +86,9 @@ try {
 `marginly.checkBudget()` runs the same check without making a call (uses the current context).
 
 SDK enforcement is **best effort**: the snapshot refreshes every 30 s (every 5 s once anything is
-past 80%) and the SDK adds its own unsynced spend, so a burst across many processes can overshoot
-a cap by about one poll interval of spend per process. Use the gateway when a cap must be strict.
+past 80%; the server caches it for up to 3 s) and the SDK adds its own unsynced spend, so a burst
+across many processes can overshoot a cap by about one poll interval (plus ~3 s) of spend per
+process. Use the gateway when a cap must be strict.
 Budgets marked fail-closed block with `reason: "state_unavailable"` if the snapshot cannot be
 refreshed for three poll intervals; all others fail open.
 

@@ -66,7 +66,7 @@ pipeline writes spent counters.
 | Mode | Mechanism | Guarantee |
 |---|---|---|
 | Gateway | Lua script atomically checks every applicable hard budget (spent + outstanding reservations + this request's worst case ≤ limit) and records the reservation, or refuses with `429 budget_exceeded`. After the response, the reservation is replaced by the real cost and held 60 s while the usage event travels the pipeline; a failed call releases it. Reservations expire after 10 min, so a crashed gateway cannot leak them. | Strict, bounded by estimation error |
-| SDK | Polls `/v1/budget-state` (ETag, 30 s; 5 s once anything passes 80%), adds its own unsynced spend, and checks locally and synchronously before each call. | Best effort: overshoot ≈ spend per poll interval × number of processes |
+| SDK | Polls `/v1/budget-state` (ETag, 30 s; 5 s once anything passes 80%), adds its own unsynced spend, and checks locally and synchronously before each call. | Best effort: overshoot ≤ (spend per staleness window) × processes, where the window is the poll interval + the collector's 3 s snapshot cache + pipeline lag. Measured: 5 processes at $0.50/s each against a $10 cap spent $12–15 (test bound $21.25). |
 
 Fail-open is the default: if state cannot be fetched or Redis is down, calls proceed. A budget may
 opt into fail-closed (hard caps only); then stale state (no successful sync for 3 poll intervals)

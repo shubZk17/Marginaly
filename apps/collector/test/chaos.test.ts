@@ -123,7 +123,7 @@ function sdkFor(stack: Stack, over: Partial<ConstructorParameters<typeof Marginl
 }
 
 /** A stand-in for the customer's OpenAI client. gpt-4o: 400k input tokens = exactly $1.00. */
-function fakeOpenAI() {
+function fakeOpenAI(promptTokens = 400_000) {
   let calls = 0;
   return {
     get calls() {
@@ -133,7 +133,7 @@ function fakeOpenAI() {
       completions: {
         create: async (_params: { model: string }) => {
           calls++;
-          return { model: "gpt-4o", usage: { prompt_tokens: 400_000, completion_tokens: 0 }, choices: [{ message: { content: "ok" } }] };
+          return { model: "gpt-4o", usage: { prompt_tokens: promptTokens, completion_tokens: 0 }, choices: [{ message: { content: "ok" } }] };
         },
       },
     },
@@ -209,6 +209,53 @@ describe("SDK end to end (real HTTP, real queue, real worker)", () => {
     // Other users are unaffected.
     await expect(call("light")).resolves.toMatchObject({ model: "gpt-4o" });
   });
+
+  it("parallel SDK processes overshoot a hard cap by at most (spend per staleness window) x processes", async () => {
+    // Five SDK instances stand in for five app processes, all spending on one user as fast as they can.
+    const PROCESSES = 5;
+    const LIMIT = 10_000_000n; // $10/day
+    const COST = 10_000n; // each call: 4,000 gpt-4o input tokens = $0.01
+    const CALL_EVERY_MS = 20; // ~50 calls/s per process
+    const POLL_MS = 500;
+    const STATE_CACHE_MS = 3_000; // the collector caches the budget-state snapshot for 3 s
+    await addBudget(env.system, tenant, { scope: "user", window: "day", thresholdMicro: LIMIT, action: "hard" });
+    const stack = await startStack();
+    const fleet = Array.from({ length: PROCESSES }, () => {
+      const marginly = sdkFor(stack, { budgetPollMs: POLL_MS });
+      const provider = fakeOpenAI(4_000);
+      return { marginly, provider, openai: marginly.wrapOpenAI(provider) };
+    });
+    await Promise.all(fleet.map((p) => p.marginly.syncBudgetState()));
+
+    const started = Date.now();
+    await Promise.all(fleet.map(async ({ marginly, openai }) => {
+      while (Date.now() - started < 30_000) {
+        try {
+          await marginly.withContext({ userId: "hot" }, () => openai.chat.completions.create({ model: "gpt-4o" }));
+        } catch (err) {
+          if (err instanceof BudgetExceeded) return;
+          throw err;
+        }
+        await sleep(CALL_EVERY_MS);
+      }
+      throw new Error("never blocked");
+    }));
+
+    const calls = fleet.reduce((a, p) => a + p.provider.calls, 0);
+    await Promise.all(fleet.map((p) => p.marginly.flush()));
+    await until(async () => (await requests()) === BigInt(calls), 30_000);
+    const spent = (await rollupTotal(env.system, tenant.projectId)).cost;
+    expect(spent).toBe(BigInt(calls) * COST);
+
+    // Each process can spend unseen for one staleness window: poll interval + snapshot cache + 1 s for flush and pipeline.
+    const perProcessPerSecond = (1000n / BigInt(CALL_EVERY_MS)) * COST;
+    const stalenessMs = BigInt(POLL_MS + STATE_CACHE_MS + 1_000);
+    const bound = LIMIT + BigInt(PROCESSES) * ((perProcessPerSecond * stalenessMs) / 1000n);
+    expect(spent).toBeGreaterThanOrEqual(LIMIT); // the cap was actually reached
+    expect(spent).toBeLessThanOrEqual(bound); // $10 + 5 x $2.25 = $21.25
+    expect(spent).toBeLessThan(LIMIT * BigInt(PROCESSES)); // far below "every process spends the whole limit alone"
+    console.log("SDK overshoot: spent", Number(spent) / 1e6, "USD against a", Number(LIMIT) / 1e6, "USD cap; bound", Number(bound) / 1e6);
+  }, 60_000);
 
   it("adds less than 5 ms p95 to the wrapped call", async () => {
     const stack = await startStack();

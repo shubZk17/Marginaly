@@ -26,9 +26,10 @@ also marked inline with a `ponytail:` comment naming the upgrade path.
 
 ## Enforcement
 
-- **SDK hard caps are best effort.** Overshoot is bounded by roughly (spend per poll interval) ×
-  (number of SDK processes). The PRD asks for a concurrency test asserting that bound; it exists
-  for the gateway (`apps/gateway/test/gateway.test.ts`), not yet for the SDK.
+- **SDK hard caps are best effort.** Each process can spend unseen for one staleness window
+  (poll interval + 3 s snapshot cache + pipeline lag), so overshoot is bounded by that spend ×
+  the number of processes. Asserted in `apps/collector/test/chaos.test.ts` (5 processes, $10 cap:
+  measured $12–15, bound $21.25). Use the gateway when a cap must be strict.
 - **Gateway worst-case estimate is crude:** input tokens = body bytes ÷ 3, so base64 images are
   heavily over-reserved; requests without an output limit reserve 16,384 output tokens rather
   than the model's real maximum (there is no per-model limits table). Near a cap this can refuse
