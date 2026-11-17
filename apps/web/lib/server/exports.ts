@@ -1,6 +1,6 @@
 import { microToUsdString, utcMonthStart } from "@marginly/shared";
 import { rows, sql, type Tx } from "@marginly/shared/db/client";
-import { customerMargins, hasOrgData, topBy, usersList, type Range } from "./queries";
+import { customerMargins, marginKind, topBy, usersList, type Range } from "./queries";
 
 type Cell = string | number | bigint | boolean | Date | null | undefined;
 export type ExportRow = Record<string, Cell>;
@@ -74,7 +74,7 @@ export const EXPORTS: Record<string, (tx: Tx, projectId: string, range: Range, p
     return list.map((r) => ({ period: r.period, kind: r.kind, id: r.external_id, amount_usd: usd(r.amount_micro), source: r.source }));
   },
   async margins(tx, projectId, _range, params) {
-    const by = params.get("by") === "org" || (params.get("by") !== "user" && (await hasOrgData(tx, projectId))) ? "org" : "user";
+    const by = await marginKind(tx, projectId, params.get("by"));
     const monthRaw = params.get("month");
     const month = monthRaw && /^\d{4}-\d{2}$/.test(monthRaw) ? new Date(`${monthRaw}-01T00:00:00Z`) : utcMonthStart(new Date());
     const list = await customerMargins(tx, projectId, by, month, 50_000);

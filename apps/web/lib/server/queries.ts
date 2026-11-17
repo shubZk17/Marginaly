@@ -233,12 +233,15 @@ export async function customerMargins(tx: Tx, projectId: string, kind: "user" | 
   );
 }
 
-export async function hasOrgData(tx: Tx, projectId: string): Promise<boolean> {
-  const [r] = await rows<{ n: bigint }>(
+/** Margins are shown per org only when orgs carry plans or revenue; otherwise per user. */
+export async function marginKind(tx: Tx, projectId: string, requested: string | null | undefined): Promise<"user" | "org"> {
+  if (requested === "user" || requested === "org") return requested;
+  const [r] = await rows<{ org: boolean }>(
     tx,
-    sql`select count(*) as n from (select 1 from rollup_daily where project_id = ${projectId} and dimension = 'org' and dimension_value <> '' limit 1) x`,
+    sql`select exists (select 1 from entity_plans where project_id = ${projectId} and kind = 'org')
+            or exists (select 1 from revenue where project_id = ${projectId} and kind = 'org') as org`,
   );
-  return (r?.n ?? 0n) > 0n;
+  return r?.org ? "org" : "user";
 }
 
 // ---------------------------------------------------------------- budget preview

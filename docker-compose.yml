@@ -91,6 +91,16 @@ services:
       timeout: 3s
       retries: 5
 
+  gateway:
+    <<: *app
+    ports: ["4002:4002"]
+    command: ["npx", "tsx", "apps/gateway/src/main.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4002/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   worker:
     <<: *app
     ports: ["4003:4003"]

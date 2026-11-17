@@ -166,7 +166,7 @@ describe("web read paths: A's session, B's project id", () => {
       top: await queries.topBy(tx, b.projectId, "feature", range.from, range.to, 10),
       userFeatures: await queries.userFeatures(tx, b.projectId, "user-BBBB", range.from, range.to),
       margins: await queries.customerMargins(tx, b.projectId, "user", new Date()),
-      orgs: await queries.hasOrgData(tx, b.projectId),
+      marginKind: await queries.marginKind(tx, b.projectId, null),
       preview: await queries.previewBudget(tx, b.projectId, { scope: "user", scopeValue: null, window: "day", thresholdMicro: 1n }),
     }));
     expect(res.overview.range.requests).toBe(0n);
@@ -177,7 +177,7 @@ describe("web read paths: A's session, B's project id", () => {
     expect(res.top).toEqual([]);
     expect(res.userFeatures).toEqual([]);
     expect(res.margins).toEqual([]);
-    expect(res.orgs).toBe(false);
+    expect(res.marginKind).toBe("user");
     expect(res.preview.count).toBe(0);
     expect(leak(res)).toBe(false);
   });
