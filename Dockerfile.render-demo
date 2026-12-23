@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends redis-server ng
 RUN groupadd -g 1000 node && useradd -u 1000 -g node -m node
 WORKDIR /app
 COPY . .
-RUN npm ci && npm run build -w @marginly/web && chown -R node:node /app/apps/web
+RUN npm ci --ignore-scripts && npm rebuild esbuild sharp && npm run build -w @marginly/web && chown -R node:node /app/apps/web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 RUN cat > /usr/local/bin/marginly-demo <<'EOF'
 #!/bin/bash
