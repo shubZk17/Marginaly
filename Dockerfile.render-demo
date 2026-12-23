@@ -1,0 +1,70 @@
+# syntax=docker/dockerfile:1
+# Interview demo only: synthetic seeded data and ephemeral local infrastructure.
+FROM node:22-bookworm-slim AS node
+FROM postgres:16-bookworm
+COPY --from=node /usr/local/ /usr/local/
+RUN apt-get update && apt-get install -y --no-install-recommends redis-server nginx tini && rm -rf /var/lib/apt/lists/*
+RUN groupadd -g 1000 node && useradd -u 1000 -g node -m node
+WORKDIR /app
+COPY . .
+RUN npm ci && npm run build -w @marginly/web && chown -R node:node /app/apps/web
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+RUN cat > /usr/local/bin/marginly-demo <<'EOF'
+#!/bin/bash
+set -euo pipefail
+port=${PORT:-10000}
+export APP_URL="${RENDER_EXTERNAL_URL:-https://marginly-interview.onrender.com}"
+export ADMIN_HOST=admin.invalid
+export COLLECTOR_PUBLIC_URL="$APP_URL/collector"
+export GATEWAY_PUBLIC_URL="$APP_URL/gateway"
+export COLLECTOR_PORT=4001 GATEWAY_PORT=4002 WORKER_PORT=4003
+export REDIS_URL=redis://127.0.0.1:6379
+export KMS_MASTER_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+random_pw() { node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"; }
+owner_pw=$(random_pw)
+export DATABASE_URL_OWNER="postgres://marginly:$owner_pw@127.0.0.1:5432/marginly"
+export DATABASE_URL="postgres://marginly_app:$(random_pw)@127.0.0.1:5432/marginly"
+export DATABASE_URL_SYSTEM="postgres://marginly_system:$(random_pw)@127.0.0.1:5432/marginly"
+export DATABASE_URL_ADMIN="postgres://marginly_admin:$(random_pw)@127.0.0.1:5432/marginly"
+export PGDATA=$(mktemp -d /tmp/marginly-pg.XXXXXX)
+install -d -o postgres -g postgres "$PGDATA" /var/run/postgresql
+pwfile=$(mktemp)
+printf '%s\n' "$owner_pw" > "$pwfile"
+chown postgres:postgres "$pwfile"
+runuser -u postgres -- initdb -D "$PGDATA" -U marginly --pwfile="$pwfile" --auth-local=trust --auth-host=scram-sha-256
+rm -f "$pwfile"
+runuser -u postgres -- pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -c shared_buffers=24MB -c max_connections=40" -w start
+runuser -u postgres -- createdb -U marginly marginly
+redis-server --bind 127.0.0.1 --save '' --appendonly no --maxmemory-policy noeviction --daemonize yes
+runuser -u node -- npm run db:migrate
+runuser -u node -- npm run db:seed
+# Do not create any administrator or store actual provider credentials.
+runuser -u node -- env PORT=3000 npm run start -w @marginly/web &
+runuser -u node -- ./node_modules/.bin/tsx apps/collector/src/main.ts &
+runuser -u node -- ./node_modules/.bin/tsx apps/gateway/src/main.ts &
+runuser -u node -- ./node_modules/.bin/tsx apps/worker/src/main.ts &
+cat > /etc/nginx/nginx.conf <<NGINX
+worker_processes 1;
+events { worker_connections 256; }
+http {
+  server {
+    listen $port;
+    client_max_body_size 2m;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host \$http_host;
+    location ^~ /admin { return 404; }
+    location /collector/ { proxy_pass http://127.0.0.1:4001/; }
+    location /gateway/ { proxy_pass http://127.0.0.1:4002/; proxy_buffering off; }
+    location / { proxy_pass http://127.0.0.1:3000; }
+  }
+}
+NGINX
+nginx -g 'daemon off;' &
+wait -n
+EOF
+RUN chmod 755 /usr/local/bin/marginly-demo
+EXPOSE 10000
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/usr/local/bin/marginly-demo"]
